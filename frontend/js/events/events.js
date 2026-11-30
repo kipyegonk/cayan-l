@@ -97,7 +97,7 @@ Object.assign(app, {
       sel.addEventListener('change', async (e) => {
         const id     = e.currentTarget.dataset.statusQuote;
         const status = e.currentTarget.value;
-        const statusColor = { draft:'#6B7280', pending:'#D97706', accepted:'#059669', declined:'#DC2626' };
+        const statusColor = { draft:'#6B7280', pending:'#D97706', accepted:'#059669', declined:'#DC2626', paid:'#2563EB' };
         const clr = statusColor[status] || '#6B7280';
         // Update dropdown color immediately
         e.currentTarget.style.background = `${clr}22`;
