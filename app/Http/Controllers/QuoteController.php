@@ -36,6 +36,10 @@ class QuoteController extends Controller
     {
         $quote = Quote::findOrFail($id);
         $quote->update($request->except('items'));
+                // A paid quote is frozen: no status or content changes
+        if ($quote->status === 'paid') {
+            return response()->json(['message' => 'This quote is paid and can no longer be changed.'], 422);
+        }
 
         // Only touch items when the request actually includes them
         if ($request->has('items')) {
