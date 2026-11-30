@@ -54,6 +54,9 @@ class QuoteController extends Controller
     {
         Quote::findOrFail($id)->delete();
         return response()->json(['success' => true]);
+                if ($quote->status === 'paid') {
+            return response()->json(['message' => 'A paid quote cannot be deleted.'], 422);
+        }
     }
 
     private function saveItems(Quote $quote, array $items): void
