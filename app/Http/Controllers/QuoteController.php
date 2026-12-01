@@ -4,6 +4,8 @@ use Illuminate\Http\Request;
 use App\Models\AuditLog;
 use App\Models\Quote;
 use App\Models\QuoteItem;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\ConnectionException;
 
 class QuoteController extends Controller
 {
