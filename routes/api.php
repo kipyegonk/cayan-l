@@ -21,13 +21,17 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('auth/change-password', [AuthController::class, 'changePassword']);
 
     Route::get('company',  [CompanyController::class, 'show']);
-    Route::post('company', [CompanyController::class, 'save']);
+    Route::post('company', [CompanyController::class, 'save'])->middleware('can_do:settings,edit');
 
-    Route::apiResource('catalog', CatalogController::class);
-    Route::apiResource('clients', ClientController::class);
-    Route::apiResource('quotes',  QuoteController::class);
+    // Server-side permission checks: view / add / edit / delete per module
+    foreach (['catalog' => CatalogController::class, 'clients' => ClientController::class, 'quotes' => QuoteController::class] as $module => $controller) {
+        Route::apiResource($module, $controller)->only(['index', 'show'])->middleware("can_do:{$module},view");
+        Route::apiResource($module, $controller)->only(['store'])->middleware("can_do:{$module},add");
+        Route::apiResource($module, $controller)->only(['update'])->middleware("can_do:{$module},edit");
+        Route::apiResource($module, $controller)->only(['destroy'])->middleware("can_do:{$module},delete");
+    }
 
-    Route::get('stats', [StatsController::class, 'index']);
+    Route::get('stats', [StatsController::class, 'index'])->middleware('can_do:stats,view');
 
     Route::middleware('admin')->group(function () {
         Route::get('users',           [UserController::class, 'index']);
