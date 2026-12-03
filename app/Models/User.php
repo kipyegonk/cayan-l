@@ -10,13 +10,15 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name','email','password','role','verified',
-        'phone','job_title','department','permissions',
+        'phone','job_title','department','permissions','systems','must_change_password',
     ];
     protected $hidden = ['password','remember_token'];
     protected $casts  = [
         'verified'    => 'boolean',
         'password'    => 'hashed',
         'permissions' => 'array',
+        'systems'     => 'array',
+        'must_change_password' => 'boolean',
     ];
 
     public function isAdmin(): bool { return $this->role === 'admin'; }

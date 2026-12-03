@@ -12,6 +12,7 @@ class AuthController extends Controller
         $request->validate([
             'email'    => 'required|email',
             'password' => 'required',
+            'system'   => 'nullable|in:cayan,invoices',
         ]);
         $user = User::where('email', $request->email)->first();
         if (!$user || !Hash::check($request->password, $user->password)) {
@@ -19,6 +20,10 @@ class AuthController extends Controller
         }
         if (!$user->verified) {
             return response()->json(['error' => 'Account not verified'], 403);
+        }
+        $system = $request->input('system', 'cayan');
+        if (! in_array($system, $this->systemsFor($user), true)) {
+            return response()->json(['error' => 'You do not have access to this system'], 403);
         }
         $token = $user->createToken('api-token')->plainTextToken;
         AuditLog::record('login', null, null, "Logged in successfully", $request);
@@ -68,15 +73,21 @@ class AuthController extends Controller
     {
         $request->validate([
             'current_password' => 'required',
-            'new_password'     => 'required|min:6',
+            'new_password'     => 'required|min:10|different:current_password',
         ]);
         if (!Hash::check($request->current_password, $request->user()->password)) {
             return response()->json(['error' => 'Current password is incorrect'], 400);
         }
         $request->user()->update([
-            'password' => Hash::make($request->new_password)
+            'password' => Hash::make($request->new_password),
+            'must_change_password' => false,
         ]);
         return response()->json(['success' => true]);
+    }
+
+    private function systemsFor(User $user): array
+    {
+        return $user->systems ?? ($user->role === 'admin' ? ['cayan', 'invoices'] : ['cayan']);
     }
 
     private function userArray(User $user): array
@@ -97,6 +108,8 @@ class AuthController extends Controller
             'email'       => $user->email,
             'role'        => $user->role,
             'verified'    => $user->verified,
+            'systems'     => $this->systemsFor($user),
+            'must_change_password' => (bool) $user->must_change_password,
             'permissions' => $user->role === 'admin'
                 ? $defaultAdminPerms
                 : ($user->permissions ?? []),

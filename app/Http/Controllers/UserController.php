@@ -55,6 +55,8 @@ class UserController extends Controller
             'phone'      => 'nullable|string|max:50',
             'job_title'  => 'nullable|string|max:100',
             'department' => 'nullable|string|max:100',
+            'systems'    => 'nullable|array',
+            'systems.*'  => 'in:cayan,invoices',
         ]);
 
         // Auto-generate a strong password
@@ -72,10 +74,11 @@ class UserController extends Controller
             'department'  => $request->department,
             'permissions' => $permissions,
             'verified'    => true,
+            'systems'     => array_values($request->input('systems') ?: ['cayan']),
+            'must_change_password' => true,
         ]);
 
-        // Log credentials to Render logs
-        \Log::info("NEW USER CREATED: email={$user->email} | password={$plainPassword}");
+        // The temporary password is never written to the logs
 
         // Try sending email — won't block if it fails
         try {
@@ -91,12 +94,16 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
-        $data = $request->only(['name','email','role','phone','job_title','department','verified']);
+        $data = $request->only(['name','email','role','phone','job_title','department','verified','must_change_password']);
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
+            $data['must_change_password'] = true;
         }
         if ($request->has('permissions')) {
             $data['permissions'] = $request->permissions;
+        }
+        if ($request->has('systems')) {
+            $data['systems'] = array_values(array_intersect((array) $request->systems, ['cayan', 'invoices']));
         }
         $user->update($data);
         AuditLog::record('update','users','User: '.$user->email,'Updated user',$request);
