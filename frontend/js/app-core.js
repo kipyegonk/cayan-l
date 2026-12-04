@@ -63,9 +63,62 @@ const app = {
       localStorage.setItem('login_time', Date.now().toString());
       this.state.user = result.user;
       this.state.page = 'app';
+      if (result.user && result.user.must_change_password) { this.showForcedPasswordChange(); return; }
       this.loadAppData();
       this.render();
     } else { this.notify(result.error || 'Invalid email or password', 'error'); }
+  },
+
+  showForcedPasswordChange() {
+    if (document.getElementById('force-pw-overlay')) return;
+    const el = document.createElement('div');
+    el.id = 'force-pw-overlay';
+    el.style.cssText = 'position:fixed;inset:0;background:rgba(20,0,5,.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    el.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:420px;width:100%;padding:28px;">
+        <h2 style="margin:0 0 6px;color:#760014;">Set a new password</h2>
+        <p style="margin:0 0 16px;font-size:13px;color:#6B7280;">For your security you must replace your temporary password before continuing.</p>
+        <label style="font-size:12px;color:#555;">Temporary password</label>
+        <input id="fp-current" type="password" autocomplete="current-password" class="input-field" style="margin:4px 0 12px;width:100%;">
+        <label style="font-size:12px;color:#555;">New password (at least 10 characters)</label>
+        <input id="fp-new" type="password" autocomplete="new-password" class="input-field" style="margin:4px 0 12px;width:100%;">
+        <label style="font-size:12px;color:#555;">Confirm new password</label>
+        <input id="fp-confirm" type="password" autocomplete="new-password" class="input-field" style="margin:4px 0 12px;width:100%;">
+        <div id="fp-error" style="color:#b42318;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
+        <button id="fp-submit" style="width:100%;padding:11px;background:#760014;color:#D0A95E;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Save new password</button>
+        <button id="fp-logout" type="button" style="width:100%;margin-top:8px;padding:8px;background:none;border:none;color:#6B7280;cursor:pointer;font-size:12px;">Sign out</button>
+      </div>`;
+    document.body.appendChild(el);
+    const err = (m) => { document.getElementById('fp-error').textContent = m; };
+    document.getElementById('fp-logout').onclick = () => { el.remove(); this.handleLogout(); };
+    document.getElementById('fp-submit').onclick = async () => {
+      const cur = document.getElementById('fp-current').value;
+      const nw  = document.getElementById('fp-new').value;
+      const cf  = document.getElementById('fp-confirm').value;
+      if (!cur) return err('Enter your temporary password.');
+      if (nw.length < 10) return err('The new password must be at least 10 characters.');
+      if (nw !== cf) return err('The two new passwords do not match.');
+      if (nw === cur) return err('The new password must be different from the temporary one.');
+      const btn = document.getElementById('fp-submit');
+      btn.disabled = true; err('');
+      const r = await API.request('auth/change-password', 'POST', { current_password: cur, new_password: nw });
+      btn.disabled = false;
+      if (!r || r.success === false) return err((r && r.error) || 'Could not change the password.');
+      if (this.state.user) this.state.user.must_change_password = false;
+      try {
+        const u = JSON.parse(localStorage.getItem('user') || 'null');
+        if (u) {
+          u.must_change_password = false;
+          localStorage.setItem('user', JSON.stringify(u));
+          localStorage.setItem('cayan_current_user', JSON.stringify(u));
+        }
+      } catch (e) {}
+      el.remove();
+      this.state.page = 'app';
+      this.loadAppData();
+      this.render();
+      this.notify('Password updated');
+    };
   },
 
   async handleRegister(name, email, password) {

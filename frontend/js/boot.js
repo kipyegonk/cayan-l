@@ -9,6 +9,7 @@ window.addEventListener('load', async () => {
       if (verified.valid) {
         app.state.user = verified.user;
         app.state.page = 'app';
+        if (verified.user && verified.user.must_change_password) { app.showForcedPasswordChange(); return; }
         app.loadAppData();
         return;
       }
