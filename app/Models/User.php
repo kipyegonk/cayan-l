@@ -10,7 +10,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name','email','password','role','verified',
-        'phone','job_title','department','permissions','systems','must_change_password',
+        'phone','job_title','department','permissions','systems','must_change_password','two_factor_enabled',
     ];
     protected $hidden = ['password','remember_token'];
     protected $casts  = [
@@ -19,6 +19,7 @@ class User extends Authenticatable
         'permissions' => 'array',
         'systems'     => 'array',
         'must_change_password' => 'boolean',
+        'two_factor_enabled' => 'boolean',
     ];
 
     public function isAdmin(): bool { return $this->role === 'admin'; }

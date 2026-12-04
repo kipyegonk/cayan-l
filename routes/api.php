@@ -12,6 +12,8 @@ use App\Http\Controllers\AuditController;
 
 // Public
 Route::post('auth/login',    [AuthController::class, 'login']);
+Route::post('auth/verify-code',  [AuthController::class, 'verifyCode']);
+Route::post('auth/resend-code',  [AuthController::class, 'resendCode']);
 Route::post('auth/register', [AuthController::class, 'register']);
 
 // Authenticated

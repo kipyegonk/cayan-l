@@ -53,4 +53,16 @@ class BrevoMailer
 
         return $this->send($user->email, $user->name, ($isReset ? 'Your password was reset - ' : 'Your account - ') . $app, $html);
     }
+
+    public function sendLoginCode(User $user, string $code): ?string
+    {
+        $app  = config('services.brevo.from_name') ?: 'Cayan Events Ke.';
+        $html = '<p>Hello ' . e($user->name) . ',</p>'
+              . '<p>Your sign-in code is:</p>'
+              . '<p style="font-size:28px;font-weight:bold;letter-spacing:6px;font-family:monospace">' . e($code) . '</p>'
+              . '<p>It expires in 10 minutes. If you did not try to sign in, change your password and tell your administrator.</p>'
+              . '<p>' . e($app) . '</p>';
+
+        return $this->send($user->email, $user->name, 'Your sign-in code - ' . $app, $html);
+    }
 }

@@ -37,7 +37,7 @@ class UserController extends Controller
     public function index()
     {
         return response()->json(
-            User::select('id','name','email','phone','job_title','department','role','permissions','systems','must_change_password','verified','created_at')
+            User::select('id','name','email','phone','job_title','department','role','permissions','systems','must_change_password','two_factor_enabled','verified','created_at')
                 ->orderBy('id')->get()
                 ->map(function($u) {
                     $u->permissions = $u->permissions ?? $this->defaultPermissions($u->role);
@@ -98,7 +98,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
-        $data = $request->only(['name','email','role','phone','job_title','department','verified','must_change_password']);
+        $data = $request->only(['name','email','role','phone','job_title','department','verified','must_change_password','two_factor_enabled']);
         if ($request->filled('password')) {
             $data['password'] = Hash::make($request->password);
             $data['must_change_password'] = true;
