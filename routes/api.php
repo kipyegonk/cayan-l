@@ -15,7 +15,7 @@ Route::post('auth/login',    [AuthController::class, 'login']);
 Route::post('auth/register', [AuthController::class, 'register']);
 
 // Authenticated
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'password.fresh'])->group(function () {
     Route::get('auth/verify',           [AuthController::class, 'verify']);
     Route::post('auth/logout',          [AuthController::class, 'logout']);
     Route::post('auth/change-password', [AuthController::class, 'changePassword']);

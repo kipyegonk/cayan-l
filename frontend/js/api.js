@@ -29,6 +29,9 @@ const API = {
           localStorage.removeItem('user');
           window.location.reload();
         }
+        if (response.status === 403 && payload?.code === 'must_change_password' && typeof app !== 'undefined') {
+          app.showForcedPasswordChange();
+        }
         return {
           success: false,
           error: payload?.message || payload?.error || 'Request failed',
