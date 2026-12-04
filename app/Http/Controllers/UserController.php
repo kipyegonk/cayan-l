@@ -37,7 +37,7 @@ class UserController extends Controller
     public function index()
     {
         return response()->json(
-            User::select('id','name','email','phone','job_title','department','role','permissions','verified','created_at')
+            User::select('id','name','email','phone','job_title','department','role','permissions','systems','must_change_password','verified','created_at')
                 ->orderBy('id')->get()
                 ->map(function($u) {
                     $u->permissions = $u->permissions ?? $this->defaultPermissions($u->role);

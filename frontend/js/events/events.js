@@ -533,6 +533,15 @@ Object.assign(app, {
             </select>
           </div>
         </div>
+        <div style="margin:14px 0 4px;">
+          <div style="font-size:13px;font-weight:700;color:#374151;margin-bottom:8px;">System Access</div>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin-right:18px;font-weight:400;">
+            <input type="checkbox" name="sys_cayan" ${(!u.systems || u.systems.includes('cayan')) ? 'checked' : ''}> Quotation system
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;">
+            <input type="checkbox" name="sys_invoices" ${(u.systems && u.systems.includes('invoices')) ? 'checked' : ''}> Invoice system
+          </label>
+        </div>
         ${!u.id ? `<p style="background:#fdf8f0;border:1px solid #e8d5b0;border-radius:8px;padding:10px 14px;font-size:12px;color:#6B7280;margin:12px 0;">
            A secure password will be auto-generated and emailed to the user.
         </p>` : ''}
@@ -591,12 +600,15 @@ Object.assign(app, {
       if (!name)  { this.notify('Full name is required', 'error'); return; }
       if (!email) { this.notify('Email address is required', 'error'); return; }
       if (!role)  { this.notify('Please select a role', 'error'); return; }
+      const systems = ['cayan','invoices'].filter(s => document.querySelector(`input[name="sys_${s}"]`)?.checked);
+      if (!systems.length) { this.notify('Select at least one system', 'error'); return; }
       const payload = {
         name, email, role,
         phone:       document.getElementById('usr-phone')?.value?.trim(),
         job_title:   document.getElementById('usr-title')?.value?.trim(),
         department:  document.getElementById('usr-dept')?.value,
         permissions: role === 'admin' ? null : collectPermissions(),
+        systems,
       };
       const result = id ? await API.users.update(id, payload) : await API.users.create(payload);
       if (result.id || result.success) {
