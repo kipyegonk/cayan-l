@@ -542,6 +542,7 @@ Object.assign(app, {
             <input type="checkbox" name="sys_invoices" ${(u.systems && u.systems.includes('invoices')) ? 'checked' : ''}> Invoice system
           </label>
         </div>
+        ${u.id ? `<div style="margin:10px 0;"><button type="button" id="usr-reset-btn" style="padding:8px 14px;background:#fff;color:#760014;border:1px solid #760014;border-radius:7px;font-weight:700;cursor:pointer;font-size:12px;">Reset password &amp; email login</button></div>` : ''}
         ${!u.id ? `<p style="background:#fdf8f0;border:1px solid #e8d5b0;border-radius:8px;padding:10px 14px;font-size:12px;color:#6B7280;margin:12px 0;">
            A secure password will be auto-generated and emailed to the user.
         </p>` : ''}
@@ -636,7 +637,7 @@ Object.assign(app, {
             `, (modal, close2) => close2(), 'Close');
           }, 100);
         } else {
-          this.notify(id ? 'User updated!' : 'User created!');
+          this.notify(id ? 'User updated!' : (result.email_sent ? 'User created! Login details emailed to ' + payload.email : 'User created!'));
         }
         const users = await API.users.getAll();
         this.state.users = users || [];
@@ -656,6 +657,17 @@ Object.assign(app, {
         const user = (this.state.users||[]).find(u => String(u.id)===String(id));
         if (!user) return;
         this.showModal(`Edit User — ${user.name}`, usrModalBody(user), (modal, close) => saveUser(close, id));
+        setTimeout(() => {
+          document.getElementById('usr-reset-btn')?.addEventListener('click', async (e) => {
+            if (!confirm(`Reset the password for ${user.name}? They will be signed out and emailed a new temporary password.`)) return;
+            e.target.disabled = true;
+            const r = await API.request(`users/${id}/reset-password`, 'POST');
+            e.target.disabled = false;
+            if (!r || !r.success) { this.notify((r && r.error) || 'Reset failed', 'error'); return; }
+            if (r.email_sent) { this.notify('New password emailed to ' + user.email); }
+            else { prompt('The email could not be sent. Give the user this temporary password:', r.temp_password); }
+          });
+        }, 100);
       });
     });
 

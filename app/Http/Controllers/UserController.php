@@ -80,16 +80,20 @@ class UserController extends Controller
 
         // The temporary password is never written to the logs
 
-        // Try sending email — won't block if it fails
-        try {
-            config(['mail.mailers.smtp.timeout' => 5]);
-            $this->sendWelcomeEmail($user, $plainPassword);
-        } catch (\Exception $e) {
-            \Log::warning("Email failed for {$user->email}: " . $e->getMessage());
+        // Email the login through Brevo (HTTPS API; SMTP is blocked on Render's free plan)
+        $error = app(\App\Services\BrevoMailer::class)->sendCredentials($user, $plainPassword);
+        if ($error) {
+            \Log::warning("Welcome email failed for {$user->email}: {$error}");
         }
 
-        AuditLog::record('create','users','User: '.$user->email,'Created new user',$request);
-        return response()->json(['success' => true, 'id' => $user->id, 'temp_password' => $plainPassword], 201);
+        AuditLog::record('create','users','User: '.$user->email,'Created new user' . ($error ? ' (email failed)' : ' (login emailed)'),$request);
+
+        $response = ['success' => true, 'id' => $user->id, 'email_sent' => ! $error];
+        if ($error) {
+            // Only when the email could not be sent does the admin see the password, to pass on by hand
+            $response['temp_password'] = $plainPassword;
+        }
+        return response()->json($response, 201);
     }
 
     public function update(Request $request, User $user)
@@ -120,40 +124,19 @@ class UserController extends Controller
         return response()->json(['success' => true]);
     }
 
-    private function sendWelcomeEmail(User $user, string $password): void
+    public function resetPassword(Request $request, User $user)
     {
-        try {
-            // Short timeout so it doesn't hang
-            config(['mail.mailers.smtp.timeout' => 8]);
-            $appName    = config('app.name', 'Cayan Events');
-            $appUrl     = config('app.url', 'https://cayan-l.vercel.app');
-            $emailBody  = "
-Hello {$user->name},
+        $plain = Str::random(12);
+        $user->update(['password' => Hash::make($plain), 'must_change_password' => true]);
+        $user->tokens()->delete(); // sign them out everywhere
 
-Your account on {$appName} has been created. Here are your login credentials:
+        $error = app(\App\Services\BrevoMailer::class)->sendCredentials($user, $plain, true);
+        AuditLog::record('update','users','User: '.$user->email,'Password reset' . ($error ? ' (email failed)' : ' (emailed)'),$request);
 
-  Login URL : {$appUrl}
-  Email     : {$user->email}
-  Password  : {$password}
-
-Please log in and change your password immediately.
-
-Role       : " . strtoupper($user->role) . "
-Department : " . ($user->department ?: 'N/A') . "
-Job Title  : " . ($user->job_title  ?: 'N/A') . "
-
-If you have any questions, contact your administrator.
-
-— {$appName} Team
-            ";
-
-            Mail::raw($emailBody, function($msg) use ($user, $appName) {
-                $msg->to($user->email, $user->name)
-                    ->subject("Your {$appName} Account Credentials");
-            });
-        } catch (\Exception $e) {
-            // Log but don't fail if email doesn't send
-            \Log::warning('Welcome email failed: ' . $e->getMessage());
+        $response = ['success' => true, 'email_sent' => ! $error];
+        if ($error) {
+            $response['temp_password'] = $plain;
         }
+        return response()->json($response);
     }
 }

@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'brevo' => [
+        'key'          => env('BREVO_API_KEY'),
+        'from_address' => env('MAIL_FROM_ADDRESS'),
+        'from_name'    => env('MAIL_FROM_NAME', 'Cayan Events Ke.'),
+        'login_url'    => env('FRONTEND_URL', 'https://cayan-l.vercel.app'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
