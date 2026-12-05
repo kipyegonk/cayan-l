@@ -56,6 +56,7 @@ const app = {
 
   async handleLogin(email, password) {
     const result = await API.auth.login(email, password);
+    if (result.success && result.two_factor) { this.showTwoFactor(result.challenge, result.email_hint); return; }
     if (result.success) {
       localStorage.setItem('auth_token', result.token);
       localStorage.setItem('user', JSON.stringify(result.user));
@@ -67,6 +68,86 @@ const app = {
       this.loadAppData();
       this.render();
     } else { this.notify(result.error || 'Invalid email or password', 'error'); }
+  },
+
+  completeLogin(result) {
+    localStorage.setItem('auth_token', result.token);
+    localStorage.setItem('user', JSON.stringify(result.user));
+    localStorage.setItem('cayan_current_user', JSON.stringify(result.user));
+    localStorage.setItem('login_time', Date.now().toString());
+    this.state.user = result.user;
+    this.state.page = 'app';
+    if (result.user && result.user.must_change_password) { this.showForcedPasswordChange(); return; }
+    this.loadAppData();
+    this.render();
+  },
+
+  showTwoFactor(challenge, hint) {
+    if (document.getElementById('two-fa-overlay')) return;
+    const el = document.createElement('div');
+    el.id = 'two-fa-overlay';
+    el.style.cssText = 'position:fixed;inset:0;background:rgba(20,0,5,.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;';
+    el.innerHTML = `
+      <div style="background:#fff;border-radius:12px;max-width:380px;width:100%;padding:28px;">
+        <h2 style="margin:0 0 6px;color:#760014;">Check your email</h2>
+        <p style="margin:0 0 16px;font-size:13px;color:#6B7280;">We sent a 6-digit code to <strong id="tf-hint"></strong>. It expires in 10 minutes.</p>
+        <input id="tf-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="input-field" style="width:100%;font-size:24px;letter-spacing:8px;text-align:center;margin-bottom:10px;">
+        <div id="tf-error" style="color:#b42318;font-size:13px;min-height:18px;margin-bottom:8px;"></div>
+        <button id="tf-submit" style="width:100%;padding:11px;background:#760014;color:#D0A95E;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Verify</button>
+        <button id="tf-resend" type="button" style="width:100%;margin-top:8px;padding:8px;background:none;border:none;color:#760014;cursor:pointer;font-size:13px;">Resend code</button>
+        <button id="tf-cancel" type="button" style="width:100%;padding:6px;background:none;border:none;color:#6B7280;cursor:pointer;font-size:12px;">Cancel</button>
+      </div>`;
+    document.body.appendChild(el);
+    document.getElementById('tf-hint').textContent = hint || 'your email';
+
+    let timer = null;
+    const close = () => { clearInterval(timer); el.remove(); };
+    const err = (m) => { document.getElementById('tf-error').textContent = m; };
+    const expired = (m) => /sign in again/i.test(m || '');
+    const codeInput = document.getElementById('tf-code');
+    codeInput.focus();
+    codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6); });
+    codeInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('tf-submit').click(); });
+    document.getElementById('tf-cancel').onclick = close;
+
+    const resendBtn = document.getElementById('tf-resend');
+    let wait = 45;
+    const tick = () => {
+      if (wait > 0) { resendBtn.disabled = true; resendBtn.textContent = 'Resend code (' + wait + 's)'; wait--; }
+      else { resendBtn.disabled = false; resendBtn.textContent = 'Resend code'; clearInterval(timer); }
+    };
+    const startCooldown = () => { wait = 45; clearInterval(timer); tick(); timer = setInterval(tick, 1000); };
+    startCooldown();
+
+    resendBtn.onclick = async () => {
+      err('');
+      const r = await API.request('auth/resend-code', 'POST', { challenge });
+      if (!r || r.success === false) {
+        const m = (r && r.error) || 'Could not resend the code.';
+        err(m);
+        if (expired(m)) setTimeout(close, 2500);
+        return;
+      }
+      this.notify('A new code was sent');
+      startCooldown();
+    };
+
+    document.getElementById('tf-submit').onclick = async () => {
+      const code = codeInput.value.trim();
+      if (!/^\d{6}$/.test(code)) return err('Enter the 6-digit code.');
+      const btn = document.getElementById('tf-submit');
+      btn.disabled = true; err('');
+      const r = await API.request('auth/verify-code', 'POST', { challenge, code });
+      btn.disabled = false;
+      if (!r || r.success === false || !r.token) {
+        const m = (r && r.error) || 'Could not verify the code.';
+        err(m);
+        if (expired(m)) setTimeout(close, 2500);
+        return;
+      }
+      close();
+      this.completeLogin(r);
+    };
   },
 
   showForcedPasswordChange() {

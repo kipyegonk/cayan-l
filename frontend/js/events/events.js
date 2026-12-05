@@ -542,6 +542,11 @@ Object.assign(app, {
             <input type="checkbox" name="sys_invoices" ${(u.systems && u.systems.includes('invoices')) ? 'checked' : ''}> Invoice system
           </label>
         </div>
+        <div style="margin:10px 0;">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-weight:400;">
+            <input type="checkbox" name="two_factor_enabled" ${u.two_factor_enabled ? 'checked' : ''}> Require an emailed code at sign-in (2-step verification)
+          </label>
+        </div>
         ${u.id ? `<div style="margin:10px 0;"><button type="button" id="usr-reset-btn" style="padding:8px 14px;background:#fff;color:#760014;border:1px solid #760014;border-radius:7px;font-weight:700;cursor:pointer;font-size:12px;">Reset password &amp; email login</button></div>` : ''}
         ${!u.id ? `<p style="background:#fdf8f0;border:1px solid #e8d5b0;border-radius:8px;padding:10px 14px;font-size:12px;color:#6B7280;margin:12px 0;">
            A secure password will be auto-generated and emailed to the user.
@@ -610,6 +615,7 @@ Object.assign(app, {
         department:  document.getElementById('usr-dept')?.value,
         permissions: role === 'admin' ? null : collectPermissions(),
         systems,
+        two_factor_enabled: !!document.querySelector('input[name="two_factor_enabled"]')?.checked,
       };
       const result = id ? await API.users.update(id, payload) : await API.users.create(payload);
       if (result.id || result.success) {
